@@ -21,12 +21,13 @@ docker rm pihole || /bin/true
 docker run -d \
     --name pihole \
     --env-file .env \
-    -p 18443:443/tcp \
-    -p 53:53/tcp -p 53:53/udp \
+    -p 443:443/tcp \
+    -p 53:53/tcp \
+    -p 53:53/udp \
     -p 18080:80 \
     --cap-add=NET_ADMIN \
-	--cap-add CAP_SYS_NICE \
-	--cap-add CAP_SYS_TIME \
+    --cap-add CAP_SYS_NICE \
+    --cap-add CAP_SYS_TIME \
     -v "${DOCKER_CONFIGS}/pihole/:/etc/pihole/" \
     -v "${DOCKER_CONFIGS}/dnsmasq.d/:/etc/dnsmasq.d/" \
     -e ServerIP="${IP}" \
