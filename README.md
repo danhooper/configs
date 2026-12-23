@@ -67,6 +67,13 @@ extracts it into `/usr/local` with sudo, ahead of the stock `/usr/bin/vim`:
 ./bundle-vim.sh --vim vim-9.2.*-rhel8-x86_64.tar.gz
 ```
 
+Or do both in containers, which also test-installs the bundle on Rocky Linux 8
+and leaves the host's `~/.vim` alone (needs only podman or docker, and git):
+
+```
+./bundle-in-container.sh
+```
+
 ### Cheat sheet
 | Keys | Action |
 | --- | --- |

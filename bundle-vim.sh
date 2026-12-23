@@ -113,5 +113,7 @@ INSTALL
 chmod +x "$PKG/install.sh"
 
 # Plain tar: no macOS xattrs/AppleDouble files (GNU tar warns about them)
-COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -czf "$OUT" -C "$WORK" vim-offline
+TAR_FLAGS=--no-xattrs
+[ "$(uname -s)" != Darwin ] || TAR_FLAGS="$TAR_FLAGS --no-mac-metadata"   # bsdtar only
+COPYFILE_DISABLE=1 tar $TAR_FLAGS -czf "$OUT" -C "$WORK" vim-offline
 echo "Wrote $OUT ($(du -h "$OUT" | cut -f1))"
