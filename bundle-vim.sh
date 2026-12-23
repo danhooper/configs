@@ -36,11 +36,22 @@ rsync -a \
     "$SRC/" "$PKG/vim/"
 
 # fzf is a compiled binary: include one per platform, the installer picks one
+# Use the version the plugin checkout expects; if that release isn't published
+# (fzf master can be ahead of the latest release), fall back to the latest one.
+FZF_URL=https://github.com/junegunn/fzf/releases/download
 FZF_VERSION=$(sed -n 's/^version=//p' "$SRC/plugged/fzf/install")
+if [ -z "$FZF_VERSION" ] || ! curl -fsIL -o /dev/null \
+        "$FZF_URL/v$FZF_VERSION/fzf-$FZF_VERSION-linux_amd64.tar.gz"; then
+    LATEST=$(curl -fsIL -o /dev/null -w '%{url_effective}' \
+        https://github.com/junegunn/fzf/releases/latest | sed 's|.*/tag/v||')
+    echo "fzf release '${FZF_VERSION:-?}' not found; using latest ($LATEST)" >&2
+    FZF_VERSION=$LATEST
+fi
 for plat in linux_amd64 linux_arm64 darwin_arm64 darwin_amd64; do
-    echo "Fetching fzf $FZF_VERSION ($plat)"
-    curl -fsSL "https://github.com/junegunn/fzf/releases/download/v$FZF_VERSION/fzf-$FZF_VERSION-$plat.tar.gz" \
-        | tar xz -C "$WORK" fzf
+    url="$FZF_URL/v$FZF_VERSION/fzf-$FZF_VERSION-$plat.tar.gz"
+    echo "Fetching $url"
+    curl -fsSL "$url" -o "$WORK/fzf.tgz" || { echo "Download failed: $url" >&2; exit 1; }
+    tar xzf "$WORK/fzf.tgz" -C "$WORK" fzf
     mv "$WORK/fzf" "$PKG/vim/plugged/fzf/bin/fzf-$plat"
 done
 
