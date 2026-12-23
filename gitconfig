@@ -79,3 +79,7 @@
 	enabled = true
 [rebase]
 	instructionFormat = (%an) %s
+[init]
+	defaultBranch = main
+[push]
+	autoSetupRemote = true

@@ -1,4 +1,0 @@
-jedi==0.7.0
-pep8==1.4.6
-autopep8==0.9.7
-virtualenvwrapper==4.8

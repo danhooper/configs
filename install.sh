@@ -1,39 +1,33 @@
 #!/bin/bash
+# Symlink dotfiles into $HOME and set up vim. Assumes macOS + Homebrew.
+set -euo pipefail
 
 MYDIR=$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )
 
-cd $MYDIR
-git submodule init
-git submodule update
+# link <source> <target>: symlink, backing up anything already there
+link() {
+    local src=$1 dst=$2
+    if [ -L "$dst" ]; then
+        rm "$dst"
+    elif [ -e "$dst" ]; then
+        echo "Backing up $dst -> $dst.bak"
+        mv "$dst" "$dst.bak"
+    fi
+    ln -s "$src" "$dst"
+}
 
-ln -s $MYDIR/vim ~/.vim
-ln -s $MYDIR/vimrc ~/.vimrc
-ln -s $MYDIR/bashrc ~/.bashrc
-ln -s $MYDIR/bash_profile ~/.bash_profile
-ln -s $MYDIR/gitconfig ~/.gitconfig
-ln -s $MYDIR/git-prompt.sh ~/.git-prompt.sh
+link "$MYDIR/vim"           ~/.vim      # vim reads ~/.vim/vimrc
+# A ~/.vimrc would take precedence over ~/.vim/vimrc, so move it aside
+if [ -L ~/.vimrc ]; then rm ~/.vimrc; elif [ -e ~/.vimrc ]; then mv ~/.vimrc ~/.vimrc.bak; fi
+link "$MYDIR/bashrc"        ~/.bashrc
+link "$MYDIR/bash_profile"  ~/.bash_profile
+link "$MYDIR/gitconfig"     ~/.gitconfig
+link "$MYDIR/git-prompt.sh" ~/.git-prompt.sh
 
-brew install python
-# python should be installed first
-# so vim picks that version up
-brew install node vim cmake
-pip install -r requirements.txt
-npm install -g jshint yo bower generator-cg-angular gulp grunt typescript eslint
+# fzf + ripgrep for fuzzy finding; node for many language servers
+brew install vim fzf ripgrep node
 
-vim +BundleInstall +qall
+# Bootstraps vim-plug and installs plugins
+vim -N -es -u ~/.vim/vimrc -i NONE -c 'PlugInstall --sync' -c 'qa!' || true
 
-pushd ~/.vim/bundle/YouCompleteMe
-./install.sh
-popd
-pushd ~/.vim/bundle/tern_for_vim
-npm install
-popd
-pushd ~/.vim/bundle/vimproc.vim
-make
-popd
-
-
-pushd $MYDIR/fonts
-./install.sh
-popd
-
+echo "Done. Open a file in vim and run :LspInstallServer to add a language server."

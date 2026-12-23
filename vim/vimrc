@@ -1,0 +1,232 @@
+" ~/.vim/vimrc  (Vim 9)
+"
+" Plugins are managed by vim-plug, which bootstraps itself on first launch.
+" Language servers are installed per-filetype with :LspInstallServer.
+
+"==============================================================================
+" PLUGINS
+"==============================================================================
+let s:plug_file = expand('~/.vim/autoload/plug.vim')
+if empty(glob(s:plug_file))
+  silent execute '!curl -fsLo ' . shellescape(s:plug_file) . ' --create-dirs '
+        \ . 'https://raw.githubusercontent.com/junegunn/vim-plug/master/plug.vim'
+  autocmd VimEnter * PlugInstall --sync | source $MYVIMRC
+endif
+
+call plug#begin('~/.vim/plugged')
+
+" Look
+Plug 'jnurmine/Zenburn'
+Plug 'luochen1990/rainbow'
+
+" Editing
+Plug 'Raimondi/delimitMate'          " auto-close quotes/brackets
+
+" Fallbacks for older Vims (e.g. 8.0); installed everywhere so offline bundles
+" include them, but only loaded where Vim lacks the built-in equivalent.
+Plug 'editorconfig/editorconfig-vim', has('patch-9.0.1799') ? {'on': []} : {}
+Plug 'leafgarland/typescript-vim', v:version >= 802 ? {'on': []} : {}
+
+" Navigation / git
+Plug 'junegunn/fzf', { 'do': { -> fzf#install() } }
+Plug 'junegunn/fzf.vim'
+Plug 'tpope/vim-fugitive'
+
+" LSP + completion
+Plug 'prabirshrestha/vim-lsp'
+Plug 'mattn/vim-lsp-settings'        " :LspInstallServer per filetype
+Plug 'prabirshrestha/asyncomplete.vim'
+Plug 'prabirshrestha/asyncomplete-lsp.vim'
+
+" Formatting only (prettier / eslint --fix); diagnostics come from LSP
+let g:ale_disable_lsp = 1
+let g:ale_linters_explicit = 1
+Plug 'dense-analysis/ale'
+
+call plug#end()   " also runs: filetype plugin indent on | syntax enable
+
+" Optional packages bundled with Vim 9
+silent! packadd! editorconfig
+packadd! matchit
+
+"==============================================================================
+" GENERAL
+"==============================================================================
+set encoding=utf-8
+set hidden
+set wildmenu
+if has('patch-8.2.4325') | set wildoptions=pum | endif
+set showcmd
+set incsearch hlsearch
+set ignorecase smartcase
+set backspace=indent,eol,start
+set autoindent
+set nostartofline
+set ruler
+set laststatus=2
+set confirm
+set belloff=all
+set cmdheight=2
+set timeout timeoutlen=1000 ttimeout ttimeoutlen=50
+set number
+set signcolumn=yes
+set updatetime=300
+set scrolloff=3
+set display=lastline
+set nrformats-=octal
+set colorcolumn=100
+set mouse=a
+if has('mouse_sgr') | set ttymouse=sgr | endif
+" Mouse drag-select copies to the macOS clipboard on release (keeps selection)
+xnoremap <silent> <LeftRelease> <LeftRelease>"+ygv
+
+" Indentation: 4 spaces by default (.editorconfig overrides per project)
+set shiftwidth=4 softtabstop=4 expandtab smarttab
+
+" Persistent undo
+let s:undodir = expand('~/.vim/undo')
+if !isdirectory(s:undodir) | call mkdir(s:undodir, 'p', 0700) | endif
+let &undodir = s:undodir
+set undofile
+
+" Colors
+set t_Co=256
+silent! colorscheme zenburn
+
+" Statusline: file, flags, git branch, position
+function! VimrcGitStatus() abort
+  return exists('*FugitiveStatusline') ? FugitiveStatusline() : ''
+endfunction
+set statusline=%<%f\ %h%m%r%{VimrcGitStatus()}%=%-14.(%l,%c%V%)\ %P
+
+"==============================================================================
+" MAPPINGS
+"==============================================================================
+let mapleader = ","
+let maplocalleader = ","
+
+nnoremap Y y$
+nnoremap <C-H> <C-W>h<C-W>_
+nnoremap <C-L> <C-W>l<C-W>_
+nnoremap <silent> <leader><space> :nohlsearch<CR>
+
+" Open files relative to the current file's directory
+cnoremap <expr> %% getcmdtype() == ':' ? fnameescape(expand('%:h')) . '/' : '%%'
+nmap <leader>e :edit %%
+nmap <leader>v :vsplit %%
+nmap <leader>s :split %%
+nmap <leader>h :split %%
+nnoremap <leader>n :vsplit<CR>
+nnoremap <leader>tn :tabnext<CR>
+nnoremap <leader>cd :cd %:p:h<CR>:pwd<CR>
+
+" fzf (replaces ctrlp)
+if executable('rg')
+  let $FZF_DEFAULT_COMMAND = 'rg --files --hidden --glob "!.git"'
+endif
+nnoremap <silent> <leader><leader> :Files<CR>
+nnoremap <silent> <C-P> :Files<CR>
+nnoremap <silent> <leader>b :Buffers<CR>
+nnoremap <silent> <leader>/ :Rg<CR>
+
+"==============================================================================
+" AUTOCOMMANDS
+"==============================================================================
+function! s:StripTrailingWhitespace() abort
+  if &binary || &filetype ==# 'diff' | return | endif
+  let l:view = winsaveview()
+  keeppatterns %s/\s\+$//e
+  call winrestview(l:view)
+endfunction
+
+augroup vimrc
+  autocmd!
+  autocmd BufWritePre * call s:StripTrailingWhitespace()
+  autocmd VimResized * wincmd =
+  autocmd FileType ruby,html,htmldjango setlocal shiftwidth=2 softtabstop=2 expandtab
+augroup END
+
+"==============================================================================
+" PLUGIN SETTINGS
+"==============================================================================
+" rainbow parentheses
+let g:rainbow_active = 1
+
+" --- LSP --------------------------------------------------------------------
+let g:lsp_diagnostics_echo_cursor = 1
+let g:lsp_diagnostics_virtual_text_enabled = 0
+let g:lsp_document_highlight_enabled = 1
+
+" Run TS + ESLint servers together for JS/TS
+let s:ts_servers = ['typescript-language-server', 'vscode-eslint-language-server']
+let g:lsp_settings_filetype_typescript = s:ts_servers
+let g:lsp_settings_filetype_typescriptreact = s:ts_servers
+let g:lsp_settings_filetype_javascript = s:ts_servers
+let g:lsp_settings_filetype_javascriptreact = s:ts_servers
+
+function! s:OnLspBufferEnabled() abort
+  setlocal omnifunc=lsp#complete
+  if exists('+tagfunc') | setlocal tagfunc=lsp#tagfunc | endif
+  nmap <buffer> gd <Plug>(lsp-definition)
+  " Ctrl-click: jump to definition; Ctrl-right-click: jump back
+  nmap <buffer> <C-LeftMouse> <LeftMouse><Plug>(lsp-definition)
+  nnoremap <buffer> <C-RightMouse> <C-O>
+  nmap <buffer> gr <Plug>(lsp-references)
+  nmap <buffer> gi <Plug>(lsp-implementation)
+  nmap <buffer> gy <Plug>(lsp-type-definition)
+  nmap <buffer> K  <Plug>(lsp-hover)
+  nmap <buffer> [g <Plug>(lsp-previous-diagnostic)
+  nmap <buffer> ]g <Plug>(lsp-next-diagnostic)
+  " Old YCM mappings
+  nmap <buffer> <leader>jd <Plug>(lsp-definition)
+  nnoremap <buffer> <silent> <leader>vd :vertical LspDefinition<CR>
+  nmap <buffer> <leader>rn <Plug>(lsp-rename)
+  nmap <buffer> <leader>ca <Plug>(lsp-code-action)
+  nmap <buffer> <leader>f  <Plug>(lsp-document-format)
+  xmap <buffer> <leader>f  <Plug>(lsp-document-range-format)
+  if get(b:, 'use_prettier', 0)
+    nnoremap <buffer> <silent> <leader>f :ALEFix<CR>
+  endif
+endfunction
+
+augroup lsp_install
+  autocmd!
+  autocmd User lsp_buffer_enabled call s:OnLspBufferEnabled()
+augroup END
+
+" --- Prettier + ESLint fix (ALE) --------------------------------------------
+" Runs only in projects with a local prettier, so other files are untouched.
+let s:prettier_fts = ['javascript', 'javascriptreact', 'typescript',
+      \ 'typescriptreact', 'json', 'jsonc', 'css', 'scss', 'less', 'html',
+      \ 'markdown', 'yaml', 'graphql', 'vue']
+let s:eslint_fts = ['javascript', 'javascriptreact', 'typescript', 'typescriptreact', 'vue']
+let g:ale_fixers = {}
+for s:ft in s:prettier_fts
+  let g:ale_fixers[s:ft] = (index(s:eslint_fts, s:ft) >= 0 ? ['eslint'] : []) + ['prettier']
+endfor
+let g:ale_fix_on_save = 0
+
+function! s:DetectPrettier() abort
+  let l:bin = findfile('node_modules/.bin/prettier', expand('%:p:h') . ';')
+  let b:use_prettier = index(s:prettier_fts, &filetype) >= 0 && !empty(l:bin)
+  let b:ale_fix_on_save = b:use_prettier
+  if b:use_prettier
+    nnoremap <buffer> <silent> <leader>f :ALEFix<CR>
+  endif
+endfunction
+
+augroup prettier
+  autocmd!
+  autocmd FileType * call s:DetectPrettier()
+augroup END
+
+" --- Completion (asyncomplete) ----------------------------------------------
+set completeopt=menuone,noinsert,noselect
+inoremap <expr> <Tab>   pumvisible() ? "\<C-n>" : "\<Tab>"
+inoremap <expr> <S-Tab> pumvisible() ? "\<C-p>" : "\<S-Tab>"
+inoremap <expr> <CR>    pumvisible() ? asyncomplete#close_popup() : "\<CR>"
+
+" Per-machine overrides (not in git)
+if filereadable(expand('~/.vim/local.vim'))
+  source ~/.vim/local.vim
+endif

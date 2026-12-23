@@ -5,68 +5,92 @@ configs
 `git clone git@github.com:danhooper/configs.git` OR
 `git clone https://github.com/danhooper/configs.git`
 
-## Symlinks
-```
-ln -s ~/git/configs/vim ~/.vim
-ln -s ~/git/configs/vimrc ~/.vimrc
-ln -s ~/git/configs/bashrc ~/.bashrc
-ln -s ~/git/configs/gitconfig ~/.gitconfig
-ln -s ~/git/configs/git-prompt.sh ~/.git-prompt.sh
-```
-
-## Powerline Font Config
-See https://powerline.readthedocs.org/en/latest/installation.html#fonts-installation
-
-Or https://github.com/powerline/fonts and run the install.sh
-
-## Installing
-
-### Ubuntu Deps
-```
-sudo apt-get install cmake build-essential python-dev python-pip nodejs
-```
-
-### Mac Deps
-Install homebrew first.
+## Installing (macOS)
+Install [Homebrew](https://brew.sh/) first, then:
 
 ```
-brew install python@2 cmake node
-brew install vim
-brew unlink vim && brew link vim
+~/git/configs/install.sh
 ```
 
-### Installing
-After you have the dependencies installed run:
+This symlinks the dotfiles below (backing up anything already there), installs
+`vim fzf ripgrep node` via brew, and installs vim plugins.
 
 ```
-pushd configs
-git submodule init
-git submodule update
-sudo pip install -r requirements.txt
-vim +BundleInstall +qall
-popd
-pushd ~/.vim/bundle/YouCompleteMe
-./install.py
-popd
-# for Javascript jshint support in syntastic
-sudo npm install -g jshint jscs
-# tern for vim
-pushd ~/.vim/bundle/tern_for_vim
-npm install
-popd
+~/.vim           -> ~/git/configs/vim      (vim config lives in vim/vimrc)
+~/.bashrc        -> ~/git/configs/bashrc
+~/.bash_profile  -> ~/git/configs/bash_profile
+~/.gitconfig     -> ~/git/configs/gitconfig
+~/.git-prompt.sh -> ~/git/configs/git-prompt.sh
 ```
 
+## Vim
+Vim 9 config in `vim/vimrc`. Plugins are managed by
+[vim-plug](https://github.com/junegunn/vim-plug), which downloads itself on
+first launch. `:PlugUpdate` updates plugins.
 
-## Vim Cheat Sheet
-* ,e Edit a file in the same directory as current file
-* ,v Edit a file in the same directory in a new vertical pane
-* ,s Edit a file in a new horizontal pane
-* ,h Edit a file in a new horizontal pane
-* ,jd Jump to Definition
-* ,vd Vertical Jump to Definition
-* ,ig Indent Guide
-* Ctrl-O Jump Backward
-* Ctrl-I Jump Forward
+Plugins: zenburn, rainbow parens, delimitMate (auto-close pairs), fzf.vim,
+fugitive, vim-lsp + vim-lsp-settings + asyncomplete. Vim's bundled
+editorconfig and matchit packages are enabled too.
+
+### Language servers
+Open a file of the language you want and run `:LspInstallServer [name]`.
+Servers are installed under `~/.local/share/vim-lsp-settings/`.
+
+- **Rust:** `rustup component add rust-analyzer` (picked up from PATH)
+- **JS/TS:** `:LspInstallServer typescript-language-server` and
+  `:LspInstallServer vscode-eslint-language-server` (both run together;
+  ESLint errors show inline)
+
+### Prettier / ESLint
+In projects with a local `node_modules/.bin/prettier`, saving runs
+`eslint --fix` then `prettier` (via ALE), and `,f` does the same on demand.
+Elsewhere, `,f` uses the language server's formatter and nothing runs on save.
+
+### Offline machines
+`./bundle-vim.sh` packages the config and every plugin (plus fzf binaries for
+Linux and macOS, amd64 and arm64) into `vim-offline.tar.gz`. Copy it over, then:
+
+```
+tar xzf vim-offline.tar.gz && ./vim-offline/install.sh
+```
+
+It installs to `~/.vim` (backing up any existing `~/.vim`/`~/.vimrc`) and
+writes `~/.vim/local.vim` for per-machine settings. Works on Vim 8.0+;
+language servers are not included.
+
+To include a current Vim for RHEL 8 (x86_64), build it first (needs podman
+or docker; ~10 min emulated on Apple Silicon), then bundle it. The installer
+extracts it into `/usr/local` with sudo, ahead of the stock `/usr/bin/vim`:
+
+```
+./build-vim-rhel8.sh
+./bundle-vim.sh --vim vim-9.2.*-rhel8-x86_64.tar.gz
+```
+
+### Cheat sheet
+| Keys | Action |
+| --- | --- |
+| `Ctrl-P` or `,,` | Fuzzy find files (fzf) |
+| `,b` | Fuzzy find open buffers |
+| `,/` | Ripgrep search in project |
+| `,e` / `,v` / `,s` | Edit file in current file's dir (here / vsplit / split) |
+| `,n` | New vertical split |
+| `,cd` | cd to current file's dir |
+| `,<space>` | Clear search highlight |
+| `Ctrl-H` / `Ctrl-L` | Move to left / right window |
+| `gd` or `,jd` | Go to definition |
+| `,vd` | Go to definition in vertical split |
+| `gr` / `gi` / `gy` | References / implementation / type definition |
+| `K` | Hover docs |
+| `[g` / `]g` | Previous / next diagnostic |
+| `,rn` | Rename symbol |
+| `,ca` | Code action |
+| `,f` | Format file (or selection in visual mode) |
+| `Tab` / `S-Tab` | Cycle completion menu |
+| `Ctrl-O` / `Ctrl-I` | Jump backward / forward |
+| `:Git` | Fugitive |
+
+Trailing whitespace is stripped on save. Undo history persists across sessions.
 
 ## Mac Tools
 https://iterm2.com/
